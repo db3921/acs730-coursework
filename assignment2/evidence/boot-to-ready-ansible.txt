@@ -1,0 +1,3 @@
+Clock start: START=$(date +%s) immediately before 'terraform apply tfplan' (the saved plan that creates aws_instance.web[2]).
+Clock stop: the first curl http://<instance>/ that returned HTTP 200 (scripts/boot-to-ready.sh).
+converge-on-boot: 96 seconds
