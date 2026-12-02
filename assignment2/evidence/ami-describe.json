@@ -1,0 +1,62 @@
+{
+    "Images": [
+        {
+            "PlatformDetails": "Linux/UNIX",
+            "UsageOperation": "RunInstances",
+            "BlockDeviceMappings": [
+                {
+                    "Ebs": {
+                        "DeleteOnTermination": true,
+                        "Iops": 3000,
+                        "SnapshotId": "snap-046cbf0c72f7fd72a",
+                        "VolumeSize": 8,
+                        "VolumeType": "gp3",
+                        "Throughput": 125,
+                        "Encrypted": false
+                    },
+                    "DeviceName": "/dev/xvda"
+                }
+            ],
+            "EnaSupport": true,
+            "Hypervisor": "xen",
+            "Name": "acs730-a2-web-20261202-014055",
+            "RootDeviceName": "/dev/xvda",
+            "RootDeviceType": "ebs",
+            "SriovNetSupport": "simple",
+            "Tags": [
+                {
+                    "Key": "Project",
+                    "Value": "acs730"
+                },
+                {
+                    "Key": "Name",
+                    "Value": "acs730-a2-web-20261202-014055"
+                },
+                {
+                    "Key": "Lab",
+                    "Value": "assignment2"
+                },
+                {
+                    "Key": "Role",
+                    "Value": "web"
+                }
+            ],
+            "VirtualizationType": "hvm",
+            "BootMode": "uefi-preferred",
+            "ImdsSupport": "v2.0",
+            "SourceInstanceId": "i-0549cfe433b908769",
+            "DeregistrationProtection": "disabled",
+            "SourceImageId": "ami-02771ddfb8e749b97",
+            "SourceImageRegion": "us-east-1",
+            "FreeTierEligible": true,
+            "ImageId": "ami-063ec109143325010",
+            "ImageLocation": "423739922781/acs730-a2-web-20261202-014055",
+            "State": "available",
+            "OwnerId": "423739922781",
+            "CreationDate": "2026-12-02T01:44:10.000Z",
+            "Public": false,
+            "Architecture": "x86_64",
+            "ImageType": "machine"
+        }
+    ]
+}
