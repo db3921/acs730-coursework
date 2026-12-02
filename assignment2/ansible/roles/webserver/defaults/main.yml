@@ -1,0 +1,14 @@
+---
+# Every value the templates render. Override any of them per play or with
+# --extra-vars (Packer passes build_tag=golden-ami).
+app_user: acs730web
+app_dir: /opt/acs730-web
+app_port: 80
+site_title: "ACS730 Assignment 2"
+build_tag: "ansible-converge"
+
+# state: present, never latest - latest reports "changed" whenever upstream
+# ships an update, which breaks the second-run changed=0 proof.
+app_packages:
+  - python3
+  - rsync

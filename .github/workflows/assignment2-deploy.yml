@@ -1,0 +1,127 @@
+name: assignment2-deploy
+
+# PR: fmt, validate and syntax-check only (no credentials).
+# Push to main: terraform apply, then the Ansible converge as the very next step.
+on:
+  pull_request:
+    paths:
+      - 'assignment2/**'
+      - '!assignment2/evidence/**'
+      - '!assignment2/REPORT.md'
+      - '!assignment2/README.md'
+      - '!assignment2/packer/**'
+      - '!assignment2/scripts/**'
+      - '.github/workflows/assignment2-deploy.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assignment2/**'
+      - '!assignment2/evidence/**'
+      - '!assignment2/REPORT.md'
+      - '!assignment2/README.md'
+      - '!assignment2/packer/**'
+      - '!assignment2/scripts/**'
+      - '.github/workflows/assignment2-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two applies at once against the same state.
+concurrency:
+  group: assignment2-terraform
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  validate:
+    name: fmt, validate and syntax-check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.3
+          terraform_wrapper: false
+
+      - name: terraform fmt and validate
+        working-directory: assignment2/terraform
+        run: |
+          terraform fmt -check
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Install Ansible and the AWS collections
+        run: |
+          python3 -m pip install --quiet "ansible-core>=2.16"
+          ansible-galaxy collection install amazon.aws community.aws
+
+      - name: ansible-playbook --syntax-check
+        working-directory: assignment2/ansible
+        run: ansible-playbook --syntax-check -i localhost, site.yml
+
+  deploy:
+    name: apply and converge
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # No protection rules on staging, so this runs without a manual gate.
+    # It is also where the AWS secrets live since A1 Task 4.
+    environment: staging
+    defaults:
+      run:
+        working-directory: assignment2/terraform
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Tooling first, so nothing sits between "apply" and "converge".
+      # boto3/botocore go into the same interpreter as ansible-core.
+      - name: Install Ansible, the AWS collections and boto3
+        run: |
+          python3 -m pip install --quiet "ansible-core>=2.16" boto3 botocore
+          ansible-galaxy collection install amazon.aws community.aws
+
+      # Native binary pip does not ship; aws_ssm shells out to it for every task.
+      - name: Install the SSM Session Manager plugin
+        run: |
+          curl -sSfL -o /tmp/ssm.deb \
+            "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb"
+          sudo dpkg -i /tmp/ssm.deb
+          session-manager-plugin --version
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.3
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: terraform init -input=false
+
+      - name: terraform plan
+        run: terraform plan -input=false -out=tfplan
+
+      - name: terraform apply
+        run: terraform apply -input=false tfplan
+
+      # THE GRADED STEP: immediately after the apply, nothing manual in between.
+      - name: Converge the instances with Ansible
+        working-directory: assignment2/ansible
+        run: |
+          for i in $(seq 1 30); do
+            ansible role_web -m ansible.builtin.ping && break
+            echo "waiting for the SSM agent to register ($i/30)"; sleep 10
+          done
+          ansible-playbook site.yml -l role_web

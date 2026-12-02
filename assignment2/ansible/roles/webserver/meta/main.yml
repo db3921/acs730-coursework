@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: webserver
+  author: db3921
+  description: Installs a systemd-managed Python web server and renders its landing page from role defaults.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+  galaxy_tags:
+    - web
+    - acs730
+
+dependencies: []

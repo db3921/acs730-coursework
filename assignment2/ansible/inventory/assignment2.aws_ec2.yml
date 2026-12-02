@@ -1,0 +1,25 @@
+---
+# amazon.aws.aws_ec2 builds the host list by querying EC2 at run time.
+# No host names, IPs or instance ids are written anywhere.
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - us-east-1
+
+# Only this assignment's instances, and only running ones. Without the state
+# filter a terminated instance lingers in the API for about an hour and Ansible
+# tries to open a session to something that is gone.
+filters:
+  "tag:Lab": assignment2
+  instance-state-name: running
+
+# Address each host by instance id, because that is what Session Manager
+# connects to.
+hostnames:
+  - instance-id
+
+# Role=web becomes the group role_web, recomputed on every run.
+keyed_groups:
+  - key: tags.Role
+    prefix: role
+    separator: "_"
