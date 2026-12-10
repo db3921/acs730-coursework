@@ -19,3 +19,8 @@ Thu Dec 10 04:04:48 UTC 2026
     "Account": "423739922781",
     "Arn": "arn:aws:sts::423739922781:assumed-role/LabRole/i-065e58897e3407082"
 }
+
+--- Cleanup: create-policy unexpectedly succeeded, so the policy is deleted ---
+Thu Dec 10 04:22:33 UTC 2026
+delete-policy: OK
+Remaining local policies named acs730-lab8-deploy (blank = none):
