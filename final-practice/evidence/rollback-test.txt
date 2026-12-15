@@ -1,0 +1,28 @@
+# Task 3 - proving the rollback (deliberately broken deploy, never merged)
+# Throwaway branch fp-task3-breaktest set containerPort back to 8080, so the
+# new Pods could never pass readiness. Run via workflow_dispatch:
+# https://github.com/db3921/acs730-coursework/actions/runs/49437193205
+
+last good image before the test : acs730-web:7e98c98c01c3b9289f10814cfd44acf9604e9925
+image after the failed deploy   : acs730-web:7e98c98c01c3b9289f10814cfd44acf9604e9925
+
+## deploy job steps
+run: failure
+  Set up job: success
+  Run actions/checkout@v4: success
+  Build the image: success
+  Load the image into the kind cluster: success
+  Apply manifests: success
+  Update the Deployment to this commit's image: success
+  Wait for the rollout: failure
+  Diagnostics on failure: success
+  Roll back to the last good version: success
+  Post Run actions/checkout@v4: success
+  Complete job: success
+
+## key log lines
+error: timed out waiting for the condition
+##[error]Process completed with exit code 1.
+deployment.apps/acs730-web rolled back
+deployment "acs730-web" successfully rolled out
+##[error]Deploy of acs730-web:7f379781a5146812e0ef388231580eef75876d57 failed and was rolled back to acs730-web:7e98c98c01c3b9289f10814cfd44acf9604e9925
