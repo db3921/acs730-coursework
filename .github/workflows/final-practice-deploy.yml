@@ -78,15 +78,38 @@ jobs:
         run: kind load docker-image "$IMAGE" --name "$CLUSTER"
 
       - name: Apply manifests
+        # The Deployment is applied with this commit's image already in it, so
+        # every deploy is exactly ONE new ReplicaSet revision. If apply first
+        # rolled the tag in the file and set image then rolled the SHA, "undo"
+        # below would only step back to the in-between revision, not to the
+        # last good deploy.
         run: |
           kubectl apply -f final-practice/k8s/namespace.yaml
-          kubectl apply -f final-practice/k8s/
+          kubectl apply -f final-practice/k8s/configmap.yaml -f final-practice/k8s/service.yaml
+          sed "s|image: acs730-web:final-practice|image: ${IMAGE}|" final-practice/k8s/deployment.yaml \
+            | kubectl apply -f -
 
       - name: Update the Deployment to this commit's image
         run: kubectl -n "$NS" set image deployment/acs730-web "web=$IMAGE"
 
-      - name: Smoke test
-        run: curl -fsS http://localhost:30080/healthz
+      # Without this the job went green while the new Pods were still 0/1.
+      - name: Wait for the rollout
+        id: rollout
+        run: kubectl -n "$NS" rollout status deployment/acs730-web --timeout=120s
+
+      - name: Smoke test (retries for up to 30 seconds)
+        id: smoke
+        run: |
+          deadline=$((SECONDS + 30))
+          until curl -fsS --max-time 3 http://localhost:30080/healthz; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::/healthz did not answer within 30 seconds"
+              exit 1
+            fi
+            echo "not healthy yet, retrying in 3s"
+            sleep 3
+          done
+          echo
 
       - name: Diagnostics on failure
         if: failure()
@@ -94,3 +117,14 @@ jobs:
           kubectl -n "$NS" get pods -o wide
           kubectl -n "$NS" describe deployment/acs730-web
           kubectl -n "$NS" logs -l app=acs730-web --tail=50 --all-containers || true
+
+      # Only when the rollout or the smoke test failed: a failed build or load
+      # never touched the cluster, so there is nothing to undo. This step
+      # succeeding does not turn the job green - the failed step above already
+      # decided the job's result.
+      - name: Roll back to the last good version
+        if: failure() && (steps.rollout.outcome == 'failure' || steps.smoke.outcome == 'failure')
+        run: |
+          kubectl -n "$NS" rollout undo deployment/acs730-web
+          kubectl -n "$NS" rollout status deployment/acs730-web --timeout=120s
+          echo "::error::Deploy of ${IMAGE} failed and was rolled back to $(kubectl -n "$NS" get deploy acs730-web -o jsonpath='{.spec.template.spec.containers[0].image}')"
