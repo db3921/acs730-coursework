@@ -4,6 +4,12 @@ name: Final Practice Deploy
 # to be doing. Tasks 3 and 4.
 
 on:
+  # Runs on every PR to main so the scan can be a required, blocking check.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'final-practice/**'
+      - '.github/workflows/final-practice-deploy.yml'
   push:
     branches: [main]
     paths:
@@ -20,7 +26,8 @@ concurrency:
 
 jobs:
   policy-gate:
-    name: security scan
+    # Reported as "tfsec": the required status check on main.
+    name: tfsec
     runs-on: ubuntu-latest
     env:
       TFSEC_VERSION: v1.28.14
@@ -45,13 +52,16 @@ jobs:
           sudo mv tfsec /usr/local/bin/tfsec
           tfsec --version
 
+      # Blocking: no continue-on-error, no --soft-fail. Any HIGH or CRITICAL
+      # finding makes tfsec exit 1, which fails this job and the workflow.
       - name: Scan the Terraform
-        continue-on-error: true
-        run: tfsec final-practice/terraform --no-color
+        run: tfsec final-practice/terraform --minimum-severity HIGH --no-color
 
   deploy:
     name: deploy to kubernetes
     needs: policy-gate
+    # Pull requests only run the gate; only main is deployed.
+    if: github.event_name != 'pull_request'
     runs-on: self-hosted
     env:
       KUBECONFIG: /home/ec2-user/.kube/config
