@@ -19,18 +19,38 @@ spec:
   template:
     metadata:
       labels:
-        app: web
+        # FIX: was "app: web", which matched neither the selector above nor
+        # the Service selector, so the API server rejected the Deployment.
+        app: acs730-web
     spec:
+      # Never mount an API token into a Pod that does not call the API.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # The image's USER is the name "appuser"; Kubernetes can only verify
+        # runAsNonRoot against a numeric UID, so give it the same UID (10001).
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: web
           image: acs730-web:final-practice
           imagePullPolicy: IfNotPresent
           ports:
+            # FIX: was 8080. gunicorn binds 0.0.0.0:8000 (app/Dockerfile), so
+            # the probes on port "http" always failed and Pods never got Ready.
             - name: http
-              containerPort: 8080
+              containerPort: 8000
           envFrom:
             - configMapRef:
                 name: acs730-web-config
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           readinessProbe:
             httpGet:
               path: /healthz
@@ -52,3 +72,13 @@ spec:
             limits:
               cpu: 250m
               memory: 256Mi
+          volumeMounts:
+            # The root filesystem is read-only; gunicorn needs a writable
+            # temp directory for its worker heartbeat files.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
