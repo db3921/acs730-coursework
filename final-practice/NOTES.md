@@ -2,8 +2,4 @@
 
 ## Task 5: the monitoring signal
 
-<!-- Replace this line with one sentence naming the signal your alarm or panel
-     watches, and what it would have told you about the broken Deployment in
-     Task 2 had it existed beforehand. -->
-
-TODO
+Had the `acs730-final-app-unhealthy` alarm (Route 53 `HealthCheckStatus` for `GET /healthz`, in `terraform/monitoring.tf`) existed before Task 2, it would have gone into ALARM and notified the SNS topic about three minutes after the broken Deployment shipped, because `/healthz` never answered: first the API server rejected the Deployment outright (template label `app: web` did not match the selector), and with that fixed the Pods still never became Ready (`containerPort: 8080` while gunicorn listens on 8000), all while the starter pipeline was reporting success. I set the threshold at `HealthCheckStatus` below 1 for 3 consecutive 60-second datapoints because a rolling update with `maxUnavailable: 0` should never make `/healthz` fail at all, so three straight minutes of failure is a real outage rather than one slow check or a Pod restarting, and missing data is treated as breaching so an endpoint nobody can measure is never reported as healthy.
